@@ -1,11 +1,8 @@
 <script lang="ts" setup>
-import { useRouter } from 'vue-router'
 import { Button } from '@/components/ui/button'
 import MaterialSymbolsErrorOutline from '~icons/material-symbols/error-outline'
 import MaterialSymbolsForwardMediaRounded from '~icons/material-symbols/forward-media-rounded'
 import type { PropType } from 'vue'
-
-const router = useRouter()
 
 defineProps({
   error: {
@@ -14,8 +11,20 @@ defineProps({
   }
 })
 
-const reload = () => {
-  router.go(0)
+// Purga lo que JS puede purgar y recarga desde la red, no desde caché
+const reload = async () => {
+  try {
+    const regs = (await navigator.serviceWorker?.getRegistrations()) ?? []
+    const keys = (await window.caches?.keys()) ?? []
+    await Promise.allSettled([
+      ...regs.map((r) => r.unregister()),
+      ...keys.map((k) => window.caches.delete(k)),
+      // trae index.html de github.io y pisa la copia del caché HTTP
+      fetch(import.meta.env.BASE_URL, { cache: 'reload', signal: AbortSignal.timeout(5000) })
+    ])
+  } finally {
+    location.reload()
+  }
 }
 </script>
 <template>
